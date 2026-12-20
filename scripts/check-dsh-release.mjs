@@ -32,6 +32,10 @@ for (const path of expected) {
   files.set(path, packed.toString('utf8'))
 }
 const manifest = JSON.parse(files.get('package.json'))
+assert.ok(!files.get('NOTICE.txt').includes('gray-matter@'), 'Only use the YAML data parser')
+for (const script of ['index.js', 'client.js']) {
+  assert.doesNotMatch(files.get(script), /\beval\s*\(|\bnew\s+Function\s*\(/, 'Unexpected dynamic code in ' + script)
+}
 assert.deepEqual(manifest, source)
 assert.ok(!manifest.private && manifest.publishConfig.access === 'public')
 assert.ok(!manifest.dependencies?.mistcedar, 'The DSH plugin bundles the shared core')
@@ -59,6 +63,12 @@ assert.ok(latest?.startsWith(version + '\n') && latest.includes(file) && latest.
 const hash = createHash('sha256').update(readFileSync(archive)).digest('hex')
 const emit = (path, content) => writeFileSync(join(dist, path), content)
 emit(file + '.sha256', `${hash}  ${file}\n`)
+const guide = readFileSync(join(root, 'scripts', 'dsh-start.html'), 'utf8')
+  .replace('{{ICON}}', files.get('icon.svg')).replaceAll('{{VERSION}}', version)
+  .replaceAll('{{HOST}}', manifest.engines.dsh).replaceAll('{{FILE}}', file)
+  .replaceAll('{{HASH}}', hash).replace('{{BYTES}}', String(readFileSync(archive).length))
+assert.ok(!guide.includes('{{'), 'Missing offline installer metadata')
+emit('Start-MistCedar.html', guide)
 emit(tag + '.md', latest.slice(version.length).trim() + `\n\nSHA-256\n\n    ${hash}\n`)
 emit(repo.replace('/', '__') + '--plugins-dsh.yml', yaml.dump({
   url: manifest.homepage,
@@ -66,8 +76,8 @@ emit(repo.replace('/', '__') + '--plugins-dsh.yml', yaml.dump({
   category: 'memory',
   icon: `https://raw.githubusercontent.com/${repo}/main/plugins/dsh/icon.png`,
   description: {
-    en: 'MistCedar remembers preferences across chats and lets you browse a local Markdown library shared with MCP clients.',
-    zh: '雾杉在对话中整理和召回偏好，可与 MCP 客户端共用本地 Markdown 记忆库，并在设置中查看原文。'
+    en: 'MistCedar recalls preferences across chats. Browse local Markdown, share a library with MCP, or sync through a private Git repository.',
+    zh: '雾杉在对话中记住偏好，跨会话召回。在设置中查看原文、选择本地记忆库或从私有 Git 仓库恢复，可与 MCP 共用。'
   },
   tarball: `${url}/releases/download/${tag}/${file}`
 }, { lineWidth: -1 }))

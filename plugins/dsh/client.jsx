@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import styles from './memory.css'
+import { LibrarySettings } from './settings.jsx'
 
 export const name = 'ame-settings'
 export const inject = ['slots']
@@ -43,16 +44,69 @@ function useData(params, revision = 0, delay = 0) {
     }, delay)
     return () => { clearTimeout(timer); controller.abort() }
   }, [url, revision, delay])
-  return result?.url === url && result.revision === revision ? result : {}
+  return result?.url === url && (result.revision === revision || params.info === '1') ? result : {}
 }
 
 function MemoryPage() {
+  const [revision, refresh] = useState(0)
+  const [poll, setPoll] = useState(0)
+  const [notice, setNotice] = useState('')
+  const [updating, setUpdating] = useState(false)
+  const top = useRef(null)
+  const stamp = revision + '-' + poll
+  const { data: info, error, revision: received } = useData({ info: '1' }, stamp)
+  const busy = info?.sync === 'pulling' || info?.sync === 'pushing'
+  useEffect(() => {
+    if (received === stamp) setUpdating(false)
+  }, [received, stamp])
+  useEffect(() => {
+    if (updating) return
+    // A turn in another window can finish between visits. Refresh status only
+    // in the foreground, without remounting an unfinished setup form.
+    const check = () => { if (!document.hidden) setPoll(n => n + 1) }
+    const timer = setInterval(check, busy ? 2500 : info?.auto ? 10000 : 30000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+      clearInterval(timer)
+    }
+  }, [busy, updating, info?.auto])
+  function reload(message = '') {
+    setNotice(message)
+    if (message) setUpdating(true)
+    refresh(n => n + 1)
+  }
+  return <section className="ame-settings" ref={top}>
+    <style>{styles}</style>
+    <div className="ame-row">
+      <h2>记忆</h2>
+      <button className="ame-refresh" type="button" disabled={updating} onClick={() => reload()}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3" />
+        </svg>刷新
+      </button>
+    </div>
+    <p className="ame-description">AI 会在对话中整理和更新记忆。你可以在这里查看原文。</p>
+    {notice && <p className="ame-notice" role="status">{notice}</p>}
+    {error ? <p role="alert">无法读取雾杉状态，请检查插件是否已启用，然后刷新。</p>
+      : !info ? <p role="status">正在读取记忆库…</p>
+      : <>
+        <LibrarySettings key={info.directory + Boolean(info.unavailable)} info={info} updating={updating} reload={reload}
+          clearNotice={() => setNotice('')} />
+        {info.initialized !== false && !info.unavailable && !updating &&
+          <MemoryBrowser key={info.directory} revision={revision + '-' + info.lastSync} top={top} />}
+      </>}
+  </section>
+}
+
+function MemoryBrowser({ revision, top }) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState(null)
-  const [revision, refresh] = useState(0)
-  const top = useRef(null)
   const q = query.trim()
   const { data, error } = useData({ q, type, offset }, revision, q && !offset ? 180 : 0)
   const counts = data?.counts
@@ -67,18 +121,7 @@ function MemoryPage() {
       top.current?.scrollIntoView({ block: 'start' })
     }} />
 
-  return <section className="ame-settings" ref={top}>
-    <style>{styles}</style>
-    <div className="ame-row">
-      <h2>记忆</h2>
-      <button className="ame-refresh" type="button" onClick={() => { changePage(0); refresh(n => n + 1) }}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3" />
-        </svg>刷新
-      </button>
-    </div>
-    <p className="ame-description">AI 会在对话中整理和更新记忆。你可以在这里查看原文。</p>
+  return <>
     <label className="ame-search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
@@ -101,7 +144,7 @@ function MemoryPage() {
       : !data.results.length ? <div className="ame-empty" role="status">
         <Book size={24} />
         {type && total > 0 ? '此分类没有匹配的记忆，请切换分类。'
-          : q ? '没有匹配的记忆，试试其他关键词。' : '暂无记忆。AI 保存的记忆会显示在这里。'}
+          : q ? '没有匹配的记忆，试试其他关键词。' : '暂无记忆。请在普通对话中让 AI 记住一条偏好，保存后刷新此页。'}
       </div>
       : <>
         <div className="ame-list">
@@ -110,7 +153,7 @@ function MemoryPage() {
         </div>
         {pages && <div className="ame-footer">{pages}</div>}
       </>}
-  </section>
+  </>
 }
 
 function Pagination({ offset, total, onChange }) {

@@ -1,8 +1,8 @@
 {
   "name": "dsh-mistcedar",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "publishConfig": { "access": "public" },
-  "description": "雾杉 · MistCedar，让 DSH 与 MCP 客户端共享本地 Markdown 记忆。在设置中搜索和查看原文，由 AI 在对话中整理和召回。",
+  "description": "雾杉 · MistCedar，在对话中整理和召回偏好。用本地 Markdown 与 MCP 共用记忆，可在设置中查看原文、切换目录并通过 Git 跨设备同步。",
   "license": "MIT",
   "repository": {
     "type": "git",

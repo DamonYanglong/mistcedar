@@ -47,6 +47,22 @@ describe("DSH 设置中的共享记忆", () => {
     await expect(access(dir)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("只在设置页的独立请求返回宿主选择的目录和同步状态，不泄漏到搜索或文件详情", async () => {
+    const info = { version: "1.0.3", sync: "pending", source: "default" };
+    registerViewer({ connection: { fetch: { register: (r: Route) => routes.set(r.path, r) } } },
+      dir, () => info);
+    const response = await get({ info: "1", dir: "C:\\", memoryDir: "untrusted" });
+    expect(await response.json()).toEqual({ ...info, directory: dir, sync: "local" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    await expect(access(dir)).rejects.toMatchObject({ code: "ENOENT" });
+    await mkdir(join(dir, ".git"), { recursive: true });
+    expect(await (await get({ info: "1" })).json()).toEqual({ ...info, directory: dir });
+    info.sync = "error";
+    expect((await (await get({ info: "1" })).json()).sync).toBe("error");
+    expect(await (await get({ q: "memory" })).json()).not.toHaveProperty("directory");
+    expect((await get({ info: "1", file: "missing.md" })).status).toBe(404);
+  });
+
   it("只读全库，兼容未分类、历史和其他客户端的新写入，详情只能按登记路径读取", async () => {
     const storage = new Storage(dir);
     await storage.initialize();

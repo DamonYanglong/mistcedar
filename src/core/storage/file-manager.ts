@@ -13,7 +13,7 @@
 import { readFile, mkdir, access, readdir } from "node:fs/promises";
 import { join, dirname, relative } from "node:path";
 import yaml from "js-yaml";
-import matter from "gray-matter";
+import { joinMarkdown, splitMarkdown } from "./frontmatter.js";
 import { writeFileAtomic } from "./fs-utils.js";
 import type {
   CandidateMemory,
@@ -210,7 +210,7 @@ export class FileManager {
         ].join("\n");
         break;
     }
-    return matter.stringify(body, frontmatter);
+    return joinMarkdown(body, frontmatter);
   }
 
   // ─── 读取与解析 ────────────────────────────────
@@ -238,15 +238,16 @@ export class FileManager {
 
   /** 解析 Markdown 为结构化数据（含 frontmatter 元数据） */
   private parseMarkdown(raw: string, filePath: string): MemoryContent {
-    const { data: fm, content } = matter(raw);
-    const lines = content.split("\n");
+    const { data: fm, content } = splitMarkdown(raw);
+    const lines = content.split(/\r?\n/);
 
     // 解析标题
     const titleLine = lines.find((l) => l.startsWith("# "));
     const title = titleLine?.replace(/^# /, "") ?? "";
 
     // frontmatter 优先，缺省时从路径/正文推断（兼容无 frontmatter 的旧文件）
-    const type = (fm.type as MemoryType) ?? this.inferType(filePath);
+    const type = fm.type === "details" || fm.type === "cases" || fm.type === "principles"
+      ? fm.type : this.inferType(filePath);
 
     // 解析各区块
     // 兼容其他 Markdown 模板；来源之后追加的业务修订也属于正文。
@@ -264,13 +265,13 @@ export class FileManager {
 
     return {
       title: [fm.summary, title, fm.description, fm.name]
-        .find((s) => typeof s === "string" && s.trim()) ?? filePath,
+        .find((s): s is string => typeof s === "string" && !!s.trim()) ?? filePath,
       scope: MEMORY_SCOPES.find((scope) => fm.scope === scope),
       type,
       body,
       source,
       relatedMemories,
-      keywords: Array.isArray(fm.keywords) ? (fm.keywords as string[]) : undefined,
+      keywords: Array.isArray(fm.keywords) && fm.keywords.every(k => typeof k === "string") ? fm.keywords : undefined,
       trigger: typeof fm.trigger === "string" ? (fm.trigger as MemoryContent["source"]["trigger"]) : undefined,
       createdAt: typeof fm.createdAt === "string" ? fm.createdAt : undefined,
     };
@@ -355,7 +356,9 @@ export class FileManager {
     const raw = await this.readRaw(filePath);
     if (!raw) return;
 
-    const lines = raw.split("\n");
+    const block = splitMarkdown(raw);
+    const lines = block.content.split(/\r?\n/);
+    content = content.replace(/\r?\n/g, block.eol);
     let insertIdx = -1;
     let inSection = false;
 
@@ -392,11 +395,10 @@ export class FileManager {
       lines.splice(insertIdx, 0, content);
     }
 
-    let updated = lines.join("\n");
-    if (keywords) {
-      const block = matter(updated);
-      updated = matter.stringify(block.content, { ...block.data, keywords });
-    }
+    const body = lines.join(block.eol);
+    const updated = keywords
+      ? joinMarkdown(body, { ...block.data, keywords }, block)
+      : block.prefix + body;
     await writeFileAtomic(join(this.memoryDir, filePath), updated);
   }
 
@@ -405,7 +407,8 @@ export class FileManager {
     const raw = await this.readRaw(filePath);
     if (!raw) return;
 
-    const lines = raw.split("\n");
+    const block = splitMarkdown(raw);
+    const lines = block.content.split(/\r?\n/);
     let sectionStart = -1;
     let sectionEnd = lines.length;
 
@@ -426,7 +429,7 @@ export class FileManager {
         : ["", "（暂无）", ""];
 
     lines.splice(sectionStart, sectionEnd - sectionStart, ...linkLines);
-    await writeFileAtomic(join(this.memoryDir, filePath), lines.join("\n"));
+    await writeFileAtomic(join(this.memoryDir, filePath), block.prefix + lines.join(block.eol));
   }
 
   // ─── 元数据注册表 ─────────────────────────────

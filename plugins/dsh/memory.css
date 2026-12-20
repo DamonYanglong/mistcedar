@@ -18,7 +18,7 @@
 .ame-settings *, .ame-settings *::before { box-sizing: border-box }
 .ame-settings h2 { font-size: 18px; font-weight: 500; line-height: 28px; margin: 0 }
 .ame-settings p { margin: 0; color: var(--ame-muted) }
-.ame-settings .ame-description { margin: 4px 0 16px; font-size: 13px }
+.ame-settings .ame-description { margin: 4px 0 8px; font-size: 13px }
 .ame-settings .ame-row, .ame-settings .ame-search, .ame-settings .ame-pages,
 .ame-settings .ame-filters, .ame-settings .ame-meta {
   display: flex;
@@ -109,4 +109,117 @@
 }
 @container (max-width: 265px) {
   .ame-settings .ame-preview { display: none }
+}
+.ame-settings .ame-library {
+  --ame-cedar: color-mix(in srgb, #26ad88 66%, var(--ame-text));
+  --ame-mist: color-mix(in srgb, var(--ame-cedar) 11%, transparent);
+  margin: 12px 0 16px; overflow-wrap: anywhere; font-size: 13px;
+  background: var(--ame-fill); border: 1px solid var(--ame-stroke); border-radius: 12px;
+}
+.ame-settings .ame-library strong { font-weight: 500; font-size: 14px }
+.ame-settings .ame-library svg, .ame-settings .ame-outline, .ame-settings .ame-switch { flex: none }
+.ame-settings .ame-library p, .ame-settings .ame-option small { font-size: 12px; line-height: 19px }
+.ame-settings .ame-library code {
+  display: block; color: var(--ame-muted); margin-top: 3px; white-space: pre-wrap;
+  font: 12px/18px ui-monospace, Consolas, monospace; user-select: text;
+}
+.ame-settings .ame-library .ame-library-toggle, .ame-settings .ame-library-heading {
+  display: flex; justify-content: flex-start; align-items: center; padding: 9px 14px 9px 9px;
+  width: 100%; gap: 5px; font-size: 13px; border-radius: 11px;
+}
+.ame-settings .ame-library-heading {
+  background: linear-gradient(110deg, var(--ame-mist), transparent 80%);
+  border-radius: 11px 11px 0 0; font-weight: 500;
+}
+.ame-settings .ame-library-heading span, .ame-settings .ame-path span, .ame-settings .ame-state {
+  color: var(--ame-muted); font-weight: 400; font-size: 12px; margin-left: 4px;
+}
+.ame-settings .ame-state { margin-left: auto; display: inline-flex; gap: 6px; align-items: center }
+.ame-settings .ame-state::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background-color: currentColor;
+}
+.ame-settings .ame-state[data-state=synced] { color: var(--ame-cedar) }
+.ame-settings .ame-state:is([data-state=error],[data-state=skipped])::before { background: #e09836 }
+.ame-settings .ame-library-toggle svg:last-child, .ame-settings .ame-option > svg:last-child { color: var(--ame-muted) }
+.ame-settings .ame-content {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  border-top: 1px solid var(--ame-line); padding: 14px 16px;
+}
+.ame-settings .ame-library .ame-options > .ame-row { margin-bottom: 8px }
+.ame-settings .ame-option {
+  display: flex; width: 100%; text-align: left; padding: 12px 6px; justify-content: flex-start;
+  align-items: center; gap: 12px; border-radius: 8px;
+}
+.ame-settings .ame-option + .ame-option { position: relative }
+.ame-settings .ame-option + .ame-option::before {
+  content: ''; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--ame-line);
+}
+.ame-settings .ame-option-icon {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+  color: var(--ame-cedar); background-color: var(--ame-mist);
+}
+.ame-settings .ame-option span:nth-child(2) { flex: 1 }
+.ame-settings .ame-option small { display: block; margin-top: 2px; color: var(--ame-muted) }
+.ame-settings .ame-library .ame-hint { background: var(--ame-hover); padding: 10px 12px; border-radius: 9px }
+.ame-settings .ame-warning {
+  padding: 10px 12px; border-radius: 9px; border-inline-start: 3px solid #e09836;
+  background-color: color-mix(in srgb, #e09836 11%, transparent);
+}
+.ame-settings .ame-auto { padding-top: 12px; border-top: 1px solid var(--ame-line) }
+.ame-settings .ame-library .ame-switch {
+  display: flex; justify-content: flex-start; padding: 3px; width: 34px; height: 20px;
+  border-radius: 20px; background: color-mix(in srgb, var(--ame-text) 28%, transparent);
+}
+.ame-settings .ame-library .ame-switch::before {
+  content: ''; width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #0002;
+}
+.ame-settings .ame-library .ame-switch[aria-checked=true] { justify-content: flex-end; background: #248670 }
+.ame-settings .ame-library .ame-switch:focus-visible { outline-offset: 2px }
+.ame-settings .ame-library .ame-outline { border: 1px solid var(--ame-stroke); padding: 5px 10px }
+.ame-settings .ame-library .ame-primary { background: #207762; color: white; padding: 6px 15px; font-weight: 500 }
+.ame-settings .ame-library .ame-primary:enabled:hover { background: #196750 }
+.ame-settings .ame-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.ame-settings .ame-end { justify-content: flex-end }
+.ame-settings .ame-end > button:first-child { margin-right: auto; color: var(--ame-muted) }
+.ame-settings .ame-field { display: flex; gap: 8px; align-items: flex-end }
+.ame-settings .ame-field label { min-width: 0; flex: 1 }
+.ame-settings .ame-field input {
+  display: block; width: 100%; height: 34px; padding: 5px 10px; margin-top: 4px; user-select: text;
+  border: 1px solid var(--ame-stroke); border-radius: 8px;
+}
+.ame-settings .ame-library input:focus-visible { outline: 2px solid var(--ame-link); outline-offset: 1px }
+.ame-settings .ame-consent { display: flex; align-items: center; gap: 8px; line-height: 19px; cursor: pointer }
+.ame-settings .ame-consent input {
+  appearance: auto; flex: none; width: 15px; height: 15px; margin: 0; accent-color: #207762;
+}
+.ame-settings .ame-library .ame-version { text-align: right }
+.ame-settings .ame-library a { color: var(--ame-link); text-decoration: underline; text-underline-offset: 3px }
+.ame-settings .ame-library a:focus-visible { outline: 2px solid var(--ame-link); outline-offset: 2px }
+.ame-settings .ame-library .ame-auth {
+  margin: 0; padding: 8px 10px; border-radius: 9px; background: var(--ame-hover); color: var(--ame-text);
+}
+.ame-settings .ame-auth summary { color: var(--ame-muted) }
+.ame-settings .ame-auth[open] summary, .ame-settings .ame-auth p + .ame-row { margin-bottom: 4px }
+.ame-settings .ame-auth .ame-outline { font-size: 12px; padding: 3px 8px }
+.ame-settings .ame-auth code { color: var(--ame-text); user-select: all }
+@container (max-width: 380px) {
+  .ame-settings .ame-auth .ame-row { flex-wrap: wrap }
+}
+.ame-settings .ame-library .ame-error { color: color-mix(in srgb, #ed704e 66%, var(--ame-text)); user-select: text }
+.ame-settings .ame-library .ame-success, .ame-settings .ame-notice { color: var(--ame-cedar, var(--ame-link)) }
+.ame-settings .ame-notice { font-size: 13px }
+.ame-settings .ame-picker { border: 1px solid var(--ame-stroke); border-radius: 10px; padding: 8px 10px }
+.ame-settings .ame-picker .ame-actions { gap: 4px; max-height: 96px; overflow: auto }
+.ame-settings .ame-folders { max-height: 150px; overflow: auto; margin-block: 8px; overscroll-behavior: contain }
+.ame-settings .ame-folders button { width: 100%; justify-content: flex-start; text-align: left }
+@container (max-width: 425px) {
+  .ame-settings .ame-content { padding: 10px 12px }
+  .ame-settings .ame-option { padding-inline: 0; gap: 8px }
+  .ame-settings .ame-field, .ame-settings .ame-path { flex-wrap: wrap }
+  .ame-settings .ame-field label { flex-basis: 152px }
+  .ame-settings .ame-field button { margin-left: auto }
+  .ame-settings .ame-library .ame-outline { padding-inline: 7px }
+  .ame-settings .ame-auto { flex-wrap: wrap }
+  .ame-settings .ame-auto > div { flex: 1; min-width: min(154px, 100%) }
+  .ame-settings .ame-state { font-size: 11px }
 }

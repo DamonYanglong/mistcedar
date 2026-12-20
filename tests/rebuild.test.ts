@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import matter from "gray-matter";
+import yaml from "js-yaml";
 import { Storage } from "../src/core/storage/index.js";
 import type { CandidateMemory } from "../src/core/types/memory.js";
 
@@ -49,7 +49,9 @@ describe("Rebuild", () => {
     if (result.status !== "success") return;
 
     const raw = await readFile(join(memoryDir, result.filePath), "utf-8");
-    const { data } = matter(raw);
+    const header = /^---\n([\s\S]*?)\n---\n/.exec(raw);
+    expect(header).not.toBeNull();
+    const data = yaml.load(header![1]) as Record<string, unknown>;
     expect(data.keywords).toEqual(["pnpm", "包管理"]);
     expect(data.type).toBe("principles");
     expect(data.summary).toBe("统一使用 pnpm");
@@ -78,6 +80,49 @@ describe("Rebuild", () => {
     expect(hits).toHaveLength(1);
     expect(hits[0].filePath).toBe(r1.filePath);
     expect(hits[0].keywords).toEqual(["pnpm"]);
+  });
+
+  it("旧库的 BOM、CRLF、日期、正文分隔线和扩展字段在更新关键词后保留", async () => {
+    const file = "principles/旧库.md";
+    const date = "2024-02-29T11:29:30+08:00";
+    const body = "# 旧标题\r\n\r\n## 规范\r\n\r\n第一段\r\n---\r\n第二段\r\n";
+    const raw = "\uFEFF---yaml\r\nsummary: 旧标题\r\ncreatedAt: " + date +
+      "\r\nextra: 2024-02-29\r\nkeywords: [旧词]\r\n---\r\n" + body;
+    await writeFile(join(memoryDir, file), raw);
+    expect(await storage.readMemory(file)).toMatchObject({
+      title: "旧标题", createdAt: date, body: "第一段\n---\n第二段", keywords: ["旧词"],
+    });
+    await storage.fileManager.appendToSection(file, "规范", "第三段\n第四段", ["新词", "a: b"]);
+    const edited = await readFile(join(memoryDir, file), "utf8");
+    const match = /^\uFEFF---\r\n([\s\S]*?)\r\n---\r\n/.exec(edited);
+    expect(match).not.toBeNull();
+    expect(yaml.load(match![1])).toMatchObject({ createdAt: date, extra: "2024-02-29", keywords: ["新词", "a: b"] });
+    expect(edited.slice(match![0].length)).toBe(body + "第三段\r\n第四段\r\n");
+    expect(edited).not.toMatch(/(?<!\r)\n/);
+  });
+
+  it("兼容没有文件头的旧 Markdown，正文中的分隔线和脚本名仅为文本", async () => {
+    const file = "principles/旧库.md";
+    await writeFile(join(memoryDir, file), "\uFEFF# 沿用标题\r\n\r\n第一段\r\n---js\r\n正文\r\n---\r\n");
+    expect(await storage.readMemory(file)).toMatchObject({ title: "沿用标题", body: "第一段\n---js\n正文\n---" });
+    await storage.fileManager.appendToSection(file, "规范", "补充", ["新词"]);
+    expect(await storage.readMemory(file)).toMatchObject({ title: "沿用标题", keywords: ["新词"] });
+  });
+
+  it.each([
+    "---js\n({summary: 'script'})\n---",
+    "--- javascript\n({summary: 'script'})\n---",
+    "---\nsummary: !custom data\n---",
+    "---\nsummary: !!js/function 'function() {}'\n---",
+    "---\n- plain list\n---",
+    "---\nsummary: missing terminator",
+  ])("拒绝非数据文件头，不改动原文 %s", async header => {
+    const file = "principles/不兼容.md";
+    const raw = header + "\n# 原文\n";
+    await writeFile(join(memoryDir, file), raw);
+    expect(await storage.readMemory(file)).toBeNull();
+    await expect(storage.fileManager.appendToSection(file, "规范", "不应保存", ["词"])).rejects.toThrow("记忆文件头");
+    expect(await readFile(join(memoryDir, file), "utf8")).toBe(raw);
   });
 
   it("MEMORY.md 行丢失后 rebuild 恢复", async () => {
@@ -131,7 +176,7 @@ describe("Rebuild", () => {
 
     // 剥掉 frontmatter 模拟旧格式文件
     const raw = await readFile(join(memoryDir, r.filePath), "utf-8");
-    const { content } = matter(raw);
+    const content = raw.replace(/^---\n[\s\S]*?\n---\n/, "");
     await writeFile(join(memoryDir, r.filePath), content, "utf-8");
 
     // registry 保留（提供 keywords 回退），清空索引验证恢复

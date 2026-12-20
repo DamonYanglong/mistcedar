@@ -43,7 +43,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "gray-matter": "^4.0.3",
     "js-yaml": "^4.1.0",
     "zod": "^3.24.4"
   },

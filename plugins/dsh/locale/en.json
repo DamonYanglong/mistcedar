@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "MistCedar",
-    "description": "Remember preferences across conversations and browse the original notes in Settings. Share a local Markdown library with MCP clients."
+    "description": "MistCedar recalls preferences across chats. Browse local Markdown, share a library with MCP, or sync through a private Git repository."
   }
 }

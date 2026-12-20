@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>开始使用雾杉 · MistCedar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f1;color:#193e35;font:16px/1.76 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(780px,91vw);margin:clamp(16px,5vh,52px) auto}
+header,section,.row,.copy{display:flex;align-items:center;gap:12px}
+header{margin-bottom:28px;font-size:18px;font-weight:650}
+header small{margin-left:auto;color:#536d64;font-size:13px;font-weight:500}
+h1{font-size:clamp(25px,4.6vw,36px);line-height:1.35;letter-spacing:-.03em;margin:0}
+p{margin:4px 0;color:#446159}
+article{background:white;border:1px solid #d6e0d9;border-radius:20px;margin:26px 0 18px;padding:8px clamp(16px,4vw,32px)}
+section{padding:20px 0;align-items:flex-start;gap:16px}
+section+section{border-top:1px solid #e6ece8}
+section>div{flex:1;min-width:0}
+section>b{border-radius:50%;background:#e2f2eb;color:#16634e;font-size:14px;width:30px;text-align:center;line-height:30px}
+h2{font-size:18px;margin:0 0 5px}
+button,input{font:inherit;border:1px solid #c8d6cb;border-radius:10px;padding:10px 12px}
+button,label{cursor:pointer}
+button{color:white;background:#136a53;border-color:#136a53;white-space:nowrap;line-height:1.55}
+button:hover{background:#0b563f}
+button:disabled{opacity:.55;cursor:default}
+input[type=text]{min-width:0;flex:1;background:#f6faf8;font:14px/1.8 monospace;color:#1a493d}
+.copy{margin:12px 0 0;gap:8px}
+output{display:block;color:#12654e;font-size:14px}
+output.bad{color:#ab3617}output:not(:empty){margin-top:8px}
+code{font:14px/1.7 monospace;overflow-wrap:anywhere}
+details{padding:10px 0}summary{cursor:pointer;font-weight:600}
+details p,footer{font-size:14px;color:#516b61}
+input[type=file]{padding:6px;max-width:100%;margin:8px 0;cursor:pointer}
+footer{padding:16px 0}
+@media(max-width:540px){.copy{flex-direction:column;align-items:stretch}header{font-size:16px;gap:4px}header small{font-size:11px}body{font-size:15px}section{gap:9px}h2{font-size:16px}}
+</style>
+<main>
+<header>{{ICON}} 雾杉 · MistCedar <small>{{VERSION}}</small></header>
+<h1>把雾杉装进 DSH</h1>
+<p>适配 DSH {{HOST}}。请先完整解压 ZIP，保留 TGZ 和本页在同一个文件夹。</p>
+<article>
+<section><b>1</b><div><h2>先检查已安装列表</h2>
+<p>在 DSH 自带的「插件 → 已安装」搜索「雾杉」。已经是本版时打开开关，直接到第 3 步。若要替换旧版，请先看下方升级说明。</p></div></section>
+<section><b>2</b><div><h2>粘贴安装包路径</h2>
+<p>打开「插件 → 添加插件」，将下面的路径粘贴到「包名或地址」中。点击「安装」，完成后选择「立即启用」。</p>
+<div class="copy"><input type="text" id="path" readonly aria-label="安装包绝对路径" value="{{FILE}}"><button type="button" id="copy" disabled>复制路径</button></div>
+<output id="message" aria-live="polite"></output>
+<p><small>仅供同一台电脑上的 DSH 使用。远程 Web 部署请将 TGZ 放到运行 DSH 的电脑上并使用那里的路径。</small></p></div></section>
+<section><b>3</b><div><h2>打开「设置 → 记忆」</h2>
+<p>新建本地库、打开已有库，或从私有 Git 仓库恢复。只用本地库无需 Git。安装包里没有个人记忆。</p>
+<p>告诉 AI「请记住，以后用中文写提交说明」。确认保存后，在记忆页搜索「提交说明」，再开一段新对话试试。</p></div></section>
+</article>
+<details><summary>已安装旧版，如何升级？</summary>
+<p>先备份完整记忆目录（含隐藏的 .meta）和配置，记录原目录、远端和同步开关。已有带同步标记且配置了唯一远端的专用 Git 记忆库，升级后可能自动同步。需要仅本机保存时先设 <code>gitSync: false</code>。</p>
+<p>DSH 的「更新」可能不支持本地 TGZ。请按宿主提示停用并移除旧插件，保留记忆目录，添加新包并启用。保存工作并完整重启 DSH，核对库路径和记忆数量。</p></details>
+<details><summary>市场一直显示安装中，或提示已经安装</summary>
+<p>先看「插件 → 已安装」。若已列出，检查开关和设置入口。若任务一直没有进度，检查市场的任务详情，取消未完成的任务并等待停止，再使用本地路径。请勿同时排队重复安装。</p></details>
+<details><summary>如何同步到其他电脑？</summary>
+<p>先在 Git 托管平台创建空的私有仓库。第一台电脑在「记忆库设置」中连接并确认上传，另一台用「从远端恢复」下载到空目录。已启用 Git Credential Manager 的桌面用户填写 GitHub.com HTTPS 地址后可点「登录 GitHub」。授权后只测试连接，首次上传需要单独确认。</p>
+<p>Git 历史会包含记忆原文和索引等文件。请自行确认仓库为私有，勿在地址里填写令牌或密码。</p></details>
+<details><summary>核对安装包完整性</summary>
+<p>选择同目录的 <code>{{FILE}}</code>。本页只在浏览器内计算 SHA-256，不上传文件。此项用于检查包是否与本页配套，不能代替核对可信发布来源。</p>
+<input id="verify" type="file" accept=".tgz" aria-label="选择安装包进行校验"><output id="result" aria-live="polite"></output>
+<p>本次安装包的 SHA-256</p><code>{{HASH}}</code></details>
+<footer>本地安装指南 · 安装与授权都需要你主动确认。本页不会运行安装命令。</footer>
+</main>
+<script>
+const path=document.querySelector('#path'), copy=document.querySelector('#copy')
+function say(id,text,bad=false){
+  const output=document.getElementById(id)
+  output.classList.toggle('bad',bad)
+  output.textContent=text
+}
+const source=new URL('./{{FILE}}',location.href)
+if(source.protocol==='file:' && !source.host){
+  let value=decodeURIComponent(source.pathname)
+  if(/^\/[a-z]:\//i.test(value)) value=value.slice(1).replaceAll('/','\\')
+  path.value=value
+  copy.disabled=false
+}else say('message','请从本地解压目录打开本页，或手动复制 TGZ 文件的绝对路径。',true)
+path.onclick=()=>path.select()
+copy.onclick=async()=>{
+  path.select()
+  try {await navigator.clipboard.writeText(path.value);say('message','已复制。请粘贴到 DSH 的「包名或地址」中。')}
+  catch {say('message','路径已选中，请手动复制。',true)}
+}
+document.querySelector('#verify').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  if(file.size!=={{BYTES}})return say('result','文件大小不符，请检查所选安装包。',true)
+  try {
+    const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+    const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+    const ok=digest==='{{HASH}}'
+    say('result',ok?'校验通过，文件与本次安装包一致。':'校验不符，请勿安装此文件。',!ok)
+  } catch {say('result','当前浏览器无法校验，请使用系统工具核对 SHA-256。',true)}
+}
+</script>
+</html>

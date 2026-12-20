@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Storage } from "../src/core/storage/index.js";
-import { GitSync } from "../src/core/sync/git-sync.js";
 import { registerAgent } from "../plugins/dsh/agent.js";
 import { candidates, createLibrary, recallQuery, startReview } from "../plugins/dsh/memory.js";
 
@@ -18,14 +17,17 @@ function agentHost(dir: string, header = {}) {
   const agent = { session: { header: { id: session, cwd: dir, ...header } } };
   const events = new Map<string, Function>();
   const tools = new Map<string, Function>();
+  const warn = vi.fn();
+  const states: string[] = [];
   registerAgent({
-    logger: { warn: vi.fn() },
+    logger: { warn },
     systemPrompt: { section: vi.fn() },
     on: (name: string, handler: Function) => events.set(name, handler),
     tools: { register: ({ name, execute }: { name: string; execute: Function }) => tools.set(name, execute) },
-  }, dir, (message: object) => message);
+  }, dir, (message: object) => message, undefined, (state: string) => states.push(state));
   let turn = 0;
   return {
+    warn, states,
     async send(text: string, kind = "user", accepted = text) {
       const message = (value: string) => ({
         id: "input", source: { kind }, content: [{ type: "text", text: value }],
@@ -231,10 +233,7 @@ describe("DSH 共享记忆与用户确认", () => {
     }
   });
 
-  it("跳过子代理、非用户来源和篡改输入，轮次结束后清除候选，默认不触发 Git 同步", async () => {
-    const pull = vi.spyOn(GitSync.prototype, "pull").mockResolvedValue({ action: "noop" });
-    const push = vi.spyOn(GitSync.prototype, "push").mockResolvedValue({ action: "noop" });
-    await mkdir(join(dir, ".git"));
+  it("跳过子代理、非用户来源和篡改输入，轮次结束后清除候选，普通目录不启用 Git 或告警", async () => {
     const host = agentHost(dir);
     const child = agentHost(dir, { origin: "subagent" });
     const text = "记住：" + first;
@@ -243,6 +242,8 @@ describe("DSH 共享记忆与用户确认", () => {
     expect(await host.send(text, "plugin")).toBe("[]");
     expect(await host.send("用户原句", "user", text)).toBe("[]");
     expect((await host.call("ame_save", pack)).status).toBe("skipped");
+    expect(child.states).toEqual([]);
+    expect(host.states).toEqual([]);
     expect(await host.send(text)).toContain(first);
     await host.stop();
     expect((await host.call("ame_save", pack)).status).toBe("skipped");
@@ -257,7 +258,9 @@ describe("DSH 共享记忆与用户确认", () => {
     await resumed.send("不要使用任何记忆");
     expect(await resumed.call("ame_search", { query: "包管理器" })).toEqual({ results: [] });
     expect(await resumed.call("ame_read", file)).toEqual({ markdown: null });
-    expect(pull).not.toHaveBeenCalled();
-    expect(push).not.toHaveBeenCalled();
+    expect(host.states).toEqual(["local"]);
+    expect(resumed.states).toEqual(["local"]);
+    expect(await readdir(dir)).not.toContain(".git");
+    for (const owner of [host, child, resumed]) expect(owner.warn).not.toHaveBeenCalled();
   });
 });

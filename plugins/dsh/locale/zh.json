@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "雾杉 · MistCedar",
-    "description": "在对话中记住偏好，跨会话召回。打开设置中的「记忆」查看原文，可与 MCP 客户端共用本地 Markdown 记忆库。"
+    "description": "雾杉在对话中记住偏好，跨会话召回。在设置中查看原文、选择本地记忆库或从私有 Git 仓库恢复，可与 MCP 共用。"
   }
 }

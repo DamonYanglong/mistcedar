@@ -90,7 +90,7 @@ src/
 - TypeScript (ES2022, Node16 模块)，ESM-only (`"type": "module"`)
 - MCP SDK (`@modelcontextprotocol/sdk`) — stdio 传输
 - Zod — MCP 工具参数校验
-- gray-matter + js-yaml — Markdown frontmatter 和 YAML 持久化
+- js-yaml — Markdown 文件头仅解析 YAML 数据，兼容无文件头的旧记忆
 - Vitest — 测试框架
 
 ## 扩展适配器

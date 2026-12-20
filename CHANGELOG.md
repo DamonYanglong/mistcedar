@@ -2,6 +2,23 @@
 
 这里记录 DSH 原生插件的版本。MCP 服务使用单独的版本号，根包、主命令和服务名统一为 `mistcedar`。
 
+## 1.0.3
+
+雾杉 · MistCedar，适配 **DSH Desktop 0.3.0-rc.4**。安装包为 `dsh-mistcedar-1.0.3.tgz`。
+
+- 在 **设置 → 记忆** 新建本地库、打开已有库，或从私有 Git 仓库恢复。可选择目录或输入绝对路径，切换会保留原库。
+- 在 **记忆库设置** 测试连接、确认首传到空仓库、手动同步，或开关自动同步。支持 SSH、HTTPS 和本地 Git 裸仓库，复用系统 Git 身份。
+- 使用 GitHub.com 的 HTTPS 地址时，桌面端可通过已启用的 Git Credential Manager 从浏览器登录。授权后仅测试连接。Web 版和 SSH 连接显示对应的配置指导。
+- 安装说明覆盖首次安装、旧版升级和本地安装。连接失败时按网络、SSH 主机信任、凭据和仓库权限等原因给出处理办法。
+- Markdown 文件头仅解析 YAML 数据，移除随旧解析器引入的脚本执行代码。保留对无文件头记忆和旧版日期、换行格式的支持。
+- 首次上传需要明确确认。非空目标、无效记忆库和不安全的地址会被拒绝。已确认的远端地址变化时自动同步暂停。
+- **升级提醒**　符合条件的独立雾杉 Git 记忆库将默认尝试同步。升级前请核对私有远端。如果其他客户端已在同步，或希望只保存在本机，请先设置 `gitSync: false`。普通目录不会自动建仓或上传。
+- 在不同用户目录验证安装、重启和迁移。保留现有插件 ID 和包名，安装包不携带个人数据。
+
+桌面版先到 **插件 → 已安装插件** 查看是否有 `dsh-mistcedar`。已装本地 TGZ 时，新包使用[本地升级流程](https://github.com/DamonYanglong/mistcedar/blob/main/docs/dsh-install.md)。新用户可在 **插件 → 添加插件** 输入 [`dsh-mistcedar@1.0.3`](https://www.npmjs.com/package/dsh-mistcedar/v/1.0.3) 或已校验的本地 TGZ 绝对路径，安装后点 **立即启用**。市场卡片可能仍显示安装按钮，是否启用以 DSH 自带插件列表及设置页为准。
+
+[安装、迁移与同步说明](https://github.com/DamonYanglong/mistcedar/tree/main/plugins/dsh)
+
 ## 1.0.2
 
 雾杉（MistCedar）让 DeepSeek Harness 和 MCP 客户端共用本地 Markdown 记忆库。兼容 **DSH Desktop 0.3.0-rc.4**，插件包名为 `dsh-mistcedar`。

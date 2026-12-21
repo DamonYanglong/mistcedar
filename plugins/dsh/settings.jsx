@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import { credentialAddress, GitAccess, loginGitHub, postSettings } from './auth.jsx'
 
 const sources = { settings: '自定义', config: '插件配置', environment: '环境变量 MEMORY_DIR', default: '默认' }
+// 只描述 Git 同步状态。目录不是 Git 仓库时不显示 Git 徽标；识别到网盘时改显示由谁负责同步。
 const syncStates = {
-  local: '仅本地', off: '自动同步已关', pending: '等待首次同步',
+  off: '自动同步已关', pending: '等待首次同步',
   skipped: '待检查', pulling: '正在拉取', pushing: '正在推送', synced: '上次同步成功', error: '同步未完成'
 }
 const actions = {
@@ -16,6 +17,7 @@ const icons = {
   create: 'M12 5v14M5 12h14M3 3h18v18H3z',
   open: 'M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z',
   restore: 'M6 17a5 5 0 0 1-1-9 7 7 0 0 1 13 1 4 4 0 0 1 0 8M12 11v10m-4-4 4 4 4-4',
+  connect: 'M6 17a5 5 0 0 1-1-9 7 7 0 0 1 13 1 4 4 0 0 1 0 8M12 21V11m-4 4 4-4 4 4',
   right: 'm9 6 6 6-6 6', down: 'm6 9 6 6 6-6', back: 'm10 5-7 7 7 7M3 12h18'
 }
 function Icon({ name, size = 16 }) {
@@ -70,7 +72,7 @@ function Choices({ choose, fresh, busy }) {
       <strong>{fresh ? '选择记忆的存放方式' : '切换记忆库'}</strong>
       {!fresh && <button type="button" disabled={busy} onClick={() => choose('')}>取消</button>}
     </div>
-    {['create', 'open', 'restore'].map(key =>
+    {(fresh ? ['create', 'open', 'restore'] : ['create', 'open', 'restore', 'connect']).map(key =>
       <button key={key} type="button" disabled={busy} className="ame-option" data-ame-action={key} onClick={() => choose(key)}>
         <span className="ame-option-icon"><Icon name={key} size={19} /></span>
         <span><strong>{actions[key][0]}</strong><small>{actions[key][1]}</small></span>
@@ -97,6 +99,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
   const [folders, setFolders] = useState(null)
   const [probe, setProbe] = useState(null)
   const [error, setError] = useState('')
+  const [failed, setFailed] = useState('')
   const [pending, setPending] = useState('')
   const request = useRef(null)
   useEffect(() => {
@@ -118,8 +121,11 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
   const waiting = pending === 'login'
   const active = useRef(null)
   active.current = { remote: target, revision: info.revision }
+  // 只有连接类操作（测试、登录、上传、恢复）失败，或 Git 同步本身出错，才展开凭据帮助。
+  // 同步被跳过是目录识别问题，和网络、SSH 无关。
+  const connectionError = error && ['probe', 'login', 'connect', 'restore'].includes(failed)
   const access = target && !credentialAddress(target) && <GitAccess info={info} remote={target} busy={busy}
-    collapse={(!needsRemote || !!probe) && !error && info.sync !== 'error'}
+    collapse={(!needsRemote || !!probe) && !connectionError && info.sync !== 'error'}
     waiting={waiting} cancel={() => request.current?.abort('cancel')}
     onLogin={() => send('login', { remote: target })} />
   const status = info.remote && !info.auto && info.sync === 'synced' ? 'off' : info.sync
@@ -129,6 +135,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
     setProbe(null)
     setConfirm(false)
     setError('')
+    setFailed('')
   }
   function choose(action) {
     clear()
@@ -149,6 +156,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
     request.current = controller
     setPending(action)
     setError('')
+    setFailed('')
     clearNotice()
     const { signal } = controller
     const timer = setTimeout(() => controller.abort(), login ? 190000 : 90000)
@@ -165,6 +173,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
       }
       const data = await postSettings(info, action, params, signal)
       if (!data.ok) {
+        setFailed(action)
         setError((login ? '已完成 GitHub 登录。' : '') + (data.error || '操作未完成，请刷新重试。'))
         if (action === 'sync') reload()
       } else if (action === 'folders') setFolders(data)
@@ -174,6 +183,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
         reload(success[action] || (params.auto ? '已开启自动同步。' : '已关闭自动同步。'))
       }
     } catch {
+      setFailed(action)
       setError(signal.reason === 'cancel' ? '已停止登录，请关闭授权页面。'
         : signal.aborted ? '等待超时。请刷新并核对记忆库状态。' : '没有收到处理结果，请检查 DSH 连接并刷新。')
     } finally {
@@ -221,7 +231,8 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
       : <button type="button" className="ame-library-toggle" aria-expanded={expanded} disabled={Boolean(pending || updating)}
         onClick={() => { choose(''); setExpanded(!expanded) }}>
         <Cedar />记忆库设置
-        <span className="ame-state" data-state={info.blocked ? 'error' : status}>{statusText}</span>
+        {status !== 'local' ? <span className="ame-state" data-state={info.blocked ? 'error' : status}>{statusText}</span>
+          : info.provider && <span className="ame-state" data-state="provider">由 {info.provider} 同步</span>}
         <Icon name={expanded ? 'down' : 'right'} />
       </button>}
     {(fresh || expanded) && <div className="ame-content">
@@ -236,9 +247,9 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
           <code>{info.directory}</code></p>}
       </> : mode ? <>
         <div className="ame-row"><strong>{actions[mode][0]}</strong>
-          {!fresh && !connect && <button type="button" disabled={busy} onClick={() => choose('')}>取消</button>}
+          {!fresh && <button type="button" disabled={busy} onClick={() => choose('choose')}>取消</button>}
         </div>
-        {connect && <p>首次上传将提交此记忆库的 Markdown 原文和索引。
+        {connect && <p>首次上传将提交此目录的全部文件（包括你放入的其他文件），本机候选队列除外。
           <code>{info.directory}</code></p>}
         {connect && !probe && <p>使用自己的空私有仓库，或
           <a href="https://github.com/new?visibility=private" target="_blank" rel="noopener noreferrer">在 GitHub 新建</a>
@@ -282,7 +293,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
         </label>}
         {!fresh && !connect && <p>确认后 DSH 将使用新目录。原目录及其他客户端的配置保持不变。</p>}
         <div className="ame-actions ame-end">
-          <button type="button" disabled={busy} onClick={() => choose(connect ? '' : 'choose')}>
+          <button type="button" disabled={busy} onClick={() => choose('choose')}>
             <Icon name="back" />返回
           </button>
           <button type="button" className="ame-primary" disabled={busy || invalid || !!folders} onClick={apply}>
@@ -301,7 +312,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
             {last && <p>上次同步　<time dateTime={info.lastSync}>{last.toLocaleString('zh-CN', { hour12: false })}</time></p>}
             {info.sync === 'error' && <p role="alert">已保留本机记忆。请核对网络、Git 凭据和仓库状态后重试。</p>}
             {info.changed ? <p role="alert">远程仓库地址已更改，自动同步已暂停。请核对新地址，再开启同步。</p>
-              : info.sync === 'skipped' && <p>请核对是否为独立的雾杉记忆库，且只配置了一个可信远端。</p>}
+              : info.sync === 'skipped' && <p>暂未同步。请核对记忆库已初始化、只配置了一个可信远端且与设置一致，记忆文件未被 .gitignore 忽略。</p>}
             <div className="ame-actions">
               <button type="button" disabled={busy} className="ame-outline"
                 onClick={() => send('probe', { remote: info.remote })}>测试连接</button>
@@ -311,11 +322,7 @@ export function LibrarySettings({ info, reload, updating, clearNotice }) {
             {probeResult}
             {access}
             <p>手动同步会拉取远端记录，并向此仓库推送本地更改。</p>
-          </> : <div className="ame-row ame-auto">
-            <div><strong>跨设备同步</strong><p>连接私有 Git 仓库，在其他电脑上恢复记忆。</p></div>
-            <button type="button" data-ame-action="connect" className="ame-outline" disabled={busy}
-              onClick={() => choose('connect')}>连接空仓库</button>
-          </div>}
+          </> : info.provider && <p>此目录位于 {info.provider}，跨设备同步由它负责，雾杉不参与。</p>}
         <p className="ame-version">雾杉 {info.version}</p>
       </>}
       {pending && !waiting && <p role="status">{pending === 'probe' ? '正在测试连接…' : pending === 'restore'

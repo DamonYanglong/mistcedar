@@ -2,13 +2,13 @@ import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { cleanTree, commands, commit, dedicated, destination, localPath, remoteProtocol } from './sync.js'
+import { commands, commit, destination, localPath, managed, remoteProtocol } from './sync.js'
 import { validateLibrary, withLibraryWrite } from './guard.js'
 
 export class RemoteError extends Error {}
 const invalidUrl = '请填写不含密码、令牌或参数的 HTTPS、SSH 仓库地址，或本机 Git 裸仓库的绝对路径。'
 const badRemote = '无法连接仓库，请核对 Git 地址、网络、SSH 主机信任及系统 Git 的访问权限。'
-const badLibrary = '请使用完整的雾杉专用记忆库，核对 .meta/registry.yaml、正文和文件范围。'
+const badLibrary = '请使用完整的雾杉记忆库，核对 .meta/registry.yaml 和记忆正文。'
 const notEmpty = '远端已有内容。请改用空的私有仓库，或将远端记忆恢复到另一个空目录。'
 const existing = '恢复目录必须为空。请新建目录，原有记忆不会被覆盖。'
 const gitExists = '本地已有 Git 配置，请检查已有远端。为保护提交历史，不会替换原仓库。'
@@ -133,27 +133,22 @@ async function prepare(stage, branch, url, signal) {
 }
 
 async function requireLibrary(dir) {
-  if (!(await stat(join(dir, '.meta/registry.yaml')))?.isFile() || !await dedicated(dir, true)) {
-    throw new RemoteError(badLibrary)
-  }
+  if (!(await stat(join(dir, '.meta/registry.yaml')))?.isFile()) throw new RemoteError(badLibrary)
   await protect(() => validateLibrary(dir), badLibrary)
 }
 
-// 数据先在同一卷的临时目录验收。只复制专用库范围内的普通文件，绝不覆盖目标文件。
-async function copyLibrary(from, to) {
+// 数据先在同一卷的临时目录验收。整个目录递归复制，不限定层级和文件名，绝不覆盖目标文件。
+// 库里的内容以用户所有为准；本机候选队列只存在于顶层 .meta，不带走。
+async function copyLibrary(from, to, skipQueue = false) {
   for (const entry of await readdir(from, { withFileTypes: true })) {
-    if (entry.name === '.git') continue
+    if (entry.name === '.git' || (skipQueue && /^candidates-queue/.test(entry.name))) continue
     const path = join(from, entry.name)
     const target = join(to, entry.name)
-    if (entry.isFile()) await copyFile(path, target, constants.COPYFILE_EXCL)
-    else if (entry.isDirectory()) {
+    if (entry.isDirectory()) {
       await mkdir(target)
-      for (const child of await readdir(path, { withFileTypes: true })) {
-        if (!child.isFile()) throw new RemoteError(badLibrary)
-        if (entry.name === '.meta' && /^candidates-queue/.test(child.name)) continue
-        await copyFile(join(path, child.name), join(target, child.name), constants.COPYFILE_EXCL)
-      }
-    } else throw new RemoteError(badLibrary)
+      await copyLibrary(path, target, entry.name === '.meta' && !skipQueue)
+    } else if (entry.isFile()) await copyFile(path, target, constants.COPYFILE_EXCL)
+    else throw new RemoteError(badLibrary)
   }
 }
 
@@ -171,7 +166,6 @@ export async function restoreRemote(url, dir, signal = new AbortController().sig
         const ref = 'refs/remotes/origin/' + branch
         await protect(() => git('fetch', '--no-tags', '--no-recurse-submodules', 'origin',
           'refs/heads/' + branch + ':' + ref), badRemote)
-        if (!await cleanTree(git, ref)) throw new RemoteError(badLibrary)
         await git('checkout', '--track', '-B', branch, 'origin/' + branch)
         await requireLibrary(stage)
         if ((await readdir(dir)).length) throw new RemoteError(existing)
@@ -211,11 +205,12 @@ export async function connectRemote(url, dir, signal = new AbortController().sig
           ? await commands(url, signal, 'file')('symbolic-ref', '--short', 'HEAD') : 'main'
         if (!branch || branch.startsWith('-')) throw new RemoteError('请核对裸仓库的默认分支。')
         const git = await prepare(stage, branch, url, signal)
-        if (await git('ls-files', '-z', '--others', '--ignored', '--exclude-standard')) {
-          throw new RemoteError('存在被 Git 忽略的记忆文件，请核对忽略规则后重试。')
+        // 只关心记忆文件有没有被忽略；用户 .gitignore 里的其他条目不影响上传。
+        const ignored = await git('ls-files', '-z', '--others', '--ignored', '--exclude-standard')
+        if (ignored.split('\0').filter(Boolean).some(path => managed.test(path))) {
+          throw new RemoteError('记忆文件被 .gitignore 排除，其他设备将收不到。请核对忽略规则后重试。')
         }
         await commit(git)
-        if (!await cleanTree(git, 'HEAD')) throw new RemoteError(badLibrary)
         // 仅允许从无到有建立初始分支，不覆盖测试连接后其他客户端创建的分支。
         if (!(await inspect(git, url)).empty) throw new RemoteError(notEmpty)
         const ref = 'refs/heads/' + branch

@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { validateLibrary, withLibraryWrite } from './guard.js'
 import { connectRemote, probeRemote, remoteInfo, RemoteError, restoreRemote } from './remote.js'
-import { librarySync, remoteId } from './sync.js'
+import { librarySync, remoteId, syncProvider } from './sync.js'
 import { json, libraryDirectory } from './viewer.js'
 import { githubLogin } from './auth.js'
 
@@ -141,6 +141,8 @@ export function librarySettings(profile, config, version, logger, desktop = fals
     return {
       version, directory: state.dir, defaultDirectory, source: state.source, initialized,
       ...location, blocked: !!location.blocked, token, revision: state.revision,
+      // 目录不是 Git 仓库时，看看是否落在网盘等第三方同步范围内；识别不到为 null。
+      provider: (await syncProvider(state.dir)) ?? null,
       auto: !changed && state.gitSync !== false && !!location.remote,
       lastSync: changed ? null : state.lastSync, unavailable, changed,
       sync: unavailable ? 'error' : location.blocked && state.gitSync !== false ? 'skipped'
@@ -171,9 +173,17 @@ export function librarySettings(profile, config, version, logger, desktop = fals
         if (status !== 'synced') old.report(status)
       }, logger, remoteId(remote))
       const pulled = await sync('pull', signal, session)
-      if ((pulled !== true && pulled !== 'pending') || !await sync('push', signal, session)) {
+      // undefined 表示同步被跳过（目录未识别为记忆库、远端与设置不符或记忆文件被忽略），
+      // 不是 Git 出错。保留 skipped 状态，让界面说明原因，而不是去展开凭据帮助。
+      if (pulled !== true && pulled !== 'pending') {
+        if (pulled !== undefined) old.sync = 'error'
+        throw new Notice(pulled === undefined
+          ? '未执行同步：此目录暂不可同步。请核对记忆库已初始化、远端与设置一致，且记忆文件未被 .gitignore 忽略。'
+          : '同步未完成，已保留本机记忆。请检查网络、Git 权限和分支后重试。')
+      }
+      if (!await sync('push', signal, session)) {
         old.sync = 'error'
-        throw new Notice('同步未完成，已保留本机记忆。请检查网络、Git 权限、专用库范围和分支后重试。')
+        throw new Notice('同步未完成，已保留本机记忆。请检查网络、Git 权限和分支后重试。')
       }
       old.report('synced')
       if (old.gitSync === false) old.sync = 'off'

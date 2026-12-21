@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { Storage } from "../src/core/storage/index.js";
 import { GitSync } from "../src/core/sync/git-sync.js";
 import { registerAgent } from "../plugins/dsh/agent.js";
@@ -113,12 +113,11 @@ it("明确关闭时不拉取、不提交、不推送，仍可保存本地记忆"
   expect((await new Storage(dir).getStats()).total).toBe(2);
 }, 20000);
 
-it.each(["无远端", "父级仓库", "无标记", "无关文件", "多远端"])("%s 时只在本地保存，仓库不变且不告警", async kind => {
+it.each(["无远端", "父级仓库", "无标记", "多远端"])("%s 时只在本地保存，仓库不变且不告警", async kind => {
   const repo = dir;
   await library(repo, kind === "无远端" ? "" : remote);
   if (kind === "父级仓库") dir = join(repo, "child");
   if (kind === "无标记") await writeFile(join(dir, ".gitignore"), "*.tmp-*\n");
-  if (kind === "无关文件") await writeFile(join(dir, ".meta/other.md"), "private");
   if (kind === "多远端") git("-C", repo, "remote", "add", "second", remote);
   const local = head(repo);
   const refs = git("-C", remote, "for-each-ref");
@@ -134,7 +133,7 @@ it.each(["无远端", "父级仓库", "无标记", "无关文件", "多远端"])
   if (kind === "父级仓库") expect(await readdir(dir)).not.toContain(".git");
 }, 20000);
 
-it.each(["历史标记", "显式开启"])("%s 可同步已有专用库，不上传本机候选队列", async kind => {
+it.each(["历史标记", "显式开启"])("%s 可同步已有记忆库，不上传本机候选队列", async kind => {
   await library();
   for (const file of [".gitignore", ".gitattributes"]) {
     const path = join(dir, file);
@@ -152,13 +151,46 @@ it.each(["历史标记", "显式开启"])("%s 可同步已有专用库，不上�
   expect(git("-C", remote, "ls-tree", "-r", "--name-only", "HEAD")).not.toContain("candidates-queue");
 }, 20000);
 
-it.each(["无关文件", "忽略正文", "切换远端"])("每次推送前重新检查，%s 时不提交", async kind => {
+it("记忆库里有规则、文档等其他文件时整库同步：不拒绝，其他文件一并提交推送", async () => {
+  const first = join(root, "first");
+  const { sync } = await library(first);
+  // 另一台机器上的仓库本来就混有记忆之外的内容，含一层子目录和系统垃圾文件。
+  await mkdir(join(first, "rules"));
+  await mkdir(join(first, "doc", "design"), { recursive: true });
+  await writeFile(join(first, "CLAUDE.md"), "# rules v1");
+  await writeFile(join(first, "rules", "git.md"), "flow");
+  await writeFile(join(first, "doc", "design", "index.md"), "draft");
+  await writeFile(join(first, ".DS_Store"), "finder");
+  git("-C", first, "add", "-A");
+  git("-C", first, "commit", "-m", "project rules");
+  expect((await sync.push()).action).toBe("pushed");
+  git("clone", remote, dir);
+  const host = desktop();
+  expect((await new Storage(dir).getStats()).total).toBe(1);
+  await host.send();
+  await host.stop();
+  expect(host.states).toEqual(["pulling", "synced"]);
+  // 本机改了规则文件，又保存了一条记忆：两者一起提交推送。
+  await writeFile(join(dir, "CLAUDE.md"), "# rules v2");
+  await host.send();
+  await host.save();
+  await host.stop();
+  expect(host.states).toEqual(["pulling", "synced", "pushing", "synced"]);
+  expect(host.warn).not.toHaveBeenCalled();
+  const tree = git("-C", remote, "ls-tree", "-r", "--name-only", "HEAD");
+  // .DS_Store 没被库里的 .gitignore 排除，所以照常提交：插件不替用户决定，忽略规则由用户的 .gitignore 负责。
+  for (const path of ["CLAUDE.md", "rules/git.md", "doc/design/index.md", ".DS_Store"]) expect(tree).toContain(path);
+  expect(git("-C", remote, "show", "HEAD:CLAUDE.md")).toBe("# rules v2");
+  expect(git("-C", remote, "show", "HEAD:.meta/registry.yaml")).toContain(summary);
+  expect(tree).not.toContain("candidates-queue");
+}, 30000);
+
+it.each(["忽略正文", "切换远端"])("每次推送前重新检查，%s 时不提交", async kind => {
   await library();
   const before = head(remote);
   const host = desktop();
   await host.send();
   await host.save();
-  if (kind === "无关文件") await writeFile(join(dir, "draft.txt"), "private");
   if (kind === "忽略正文") await writeFile(join(dir, ".git/info/exclude"), "principles/*.md\n");
   if (kind === "切换远端") git("-C", dir, "remote", "set-url", "origin", join(root, "other.git"));
   await host.stop();
@@ -259,7 +291,7 @@ it("远端快进提交损坏时撤销试合并，保留原分支、注册表、�
   expect(git("-C", dir, "status", "--porcelain")).toBe("");
 }, 20000);
 
-it("待推历史里有已删的无关内容时拒绝上传整个提交链", async () => {
+it("待推历史里含有其他文件的提交时照常推送整个仓库", async () => {
   await library();
   const before = head(remote);
   await writeFile(join(dir, "draft.txt"), "private");
@@ -271,6 +303,7 @@ it("待推历史里有已删的无关内容时拒绝上传整个提交链", asyn
   await host.send();
   await host.save();
   await host.stop();
-  expect(host.states.at(-1)).toBe("error");
-  expect(head(remote)).toBe(before);
+  expect(host.states.at(-1)).toBe("synced");
+  expect(head(remote)).toBe(head(dir));
+  expect(git("-C", remote, "log", "--oneline", before + ".." + head(remote))).toContain("unrelated");
 }, 20000);

@@ -88,14 +88,17 @@ it("拒绝覆盖实体记忆、已有仓库和非空远端，隐藏敏感地址"
 
 it("首次推送失败不改变本地，可原地重试，并保留裸仓库初始分支", async () => {
   git("-C", remote, "symbolic-ref", "HEAD", "refs/heads/personal");
-  git("-C", remote, "config", "receive.hideRefs", "refs/heads/personal");
+  // 用裸仓库的 pre-receive 钩子拒绝首次推送：拉取、探测和地址校验都照常。
+  // 不用 receive.* 配置：本机 git 2.54 对路径含非 ASCII 字符的裸仓库不读取这些服务端配置。
+  const hook = join(remote, "hooks", "pre-receive");
+  await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   const failed = await connectRemote(remote, dir, signal).catch(error => error);
   expect(failed).toBeInstanceOf(RemoteError);
   expect(failed.message).toMatch(/首次推送/);
   expect(failed.message).not.toContain(root);
   expect(await readdir(dir)).toEqual([".meta"]);
   expect(await probeRemote(remote, signal)).toEqual({ empty: true });
-  git("-C", remote, "config", "--unset", "receive.hideRefs");
+  await rm(hook);
   await connectRemote(remote, dir, signal);
   expect(await probeRemote(remote, signal)).toEqual({ empty: false, branch: "personal" });
   git("-C", remote, "symbolic-ref", "HEAD", "refs/heads/missing");
@@ -103,23 +106,34 @@ it("首次推送失败不改变本地，可原地重试，并保留裸仓库初�
   expect(git("-C", second, "symbolic-ref", "--short", "HEAD")).toBe("personal");
 }, 30000);
 
-it("普通工作区、部分损坏的远端、空仓库均不导入本地", async () => {
+it("空仓库、缺少注册表或注册表损坏的远端不导入本地；库内其他文件照常上传和恢复", async () => {
   await expect(restoreRemote(remote, second, signal)).rejects.toThrow("空仓库");
+  // 记忆库之外还混有说明文档和子目录：连接和恢复都照常，整个目录一起走。
   await writeFile(join(dir, "README.md"), "private");
-  await expect(connectRemote(remote, dir, signal)).rejects.toThrow("专用记忆库");
-  expect(await probeRemote(remote, signal)).toEqual({ empty: true });
-  git("-C", dir, "init", "-b", "main");
-  git("-C", dir, "add", ".");
-  git("-C", dir, "commit", "-m", "unrelated");
-  git("-C", dir, "push", remote, "main");
-  await expect(restoreRemote(remote, second, signal)).rejects.toThrow("专用记忆库");
-  expect(await readdir(second)).toEqual([]);
-  git("-C", dir, "rm", "README.md");
+  await mkdir(join(dir, "doc", "design"), { recursive: true });
+  await writeFile(join(dir, "doc", "design", "index.md"), "draft");
+  await connectRemote(remote, dir, signal);
+  const tree = git("-C", remote, "ls-tree", "-r", "--name-only", "HEAD");
+  for (const path of ["README.md", "doc/design/index.md", ".meta/registry.yaml"]) expect(tree).toContain(path);
+  expect(tree).not.toContain("candidates-queue");
+  await restoreRemote(remote, second, signal);
+  expect(await readFile(join(second, "doc", "design", "index.md"), "utf8")).toBe("draft");
+  expect(await readdir(second)).toEqual(expect.arrayContaining([".git", ".meta", "README.md", "doc"]));
+  // 远端没有注册表：不是记忆库，不导入。
+  git("-C", dir, "rm", "-q", "--cached", ".meta/registry.yaml");
+  git("-C", dir, "commit", "-qm", "drop registry");
+  git("-C", dir, "push", "-q");
+  const third = join(root, "third");
+  await expect(restoreRemote(remote, third, signal)).rejects.toThrow("完整的雾杉记忆库");
+  expect(await readdir(third)).toEqual([]);
+  // 远端注册表损坏：不导入，本机原样保留。
   await writeFile(join(dir, ".meta/registry.yaml"), "entries: [broken");
-  git("-C", dir, "commit", "-am", "broken");
-  git("-C", dir, "push", remote, "main");
-  await expect(restoreRemote(remote, second, signal)).rejects.toThrow("专用记忆库");
-  expect(await readdir(second)).toEqual([]);
+  git("-C", dir, "add", ".meta/registry.yaml");
+  git("-C", dir, "commit", "-qm", "broken");
+  git("-C", dir, "push", "-q");
+  const fourth = join(root, "fourth");
+  await expect(restoreRemote(remote, fourth, signal)).rejects.toThrow("完整的雾杉记忆库");
+  expect(await readdir(fourth)).toEqual([]);
   expect(await readFile(join(dir, ".meta/registry.yaml"), "utf8")).toContain("broken");
 }, 30000);
 

@@ -51,7 +51,7 @@ it("设置请求需要页面令牌、JSON、同站来源和最新版本。目录
   }
   expect((await post("create", { directory: dir })).ok).toBe(true);
   expect((await post("open", { revision, directory: dir })).status).toBe(409);
-  expect(await launch().info()).toMatchObject({ directory: dir, source: "settings", auto: false, initialized: true });
+  expect(await launch().info()).toMatchObject({ directory: dir, source: "settings", auto: false, initialized: true, provider: null });
   const unrelated = librarySettings(root, { memoryDir: root }, "test", logger);
   expect((await unrelated.info()).source).toBe("config");
 });

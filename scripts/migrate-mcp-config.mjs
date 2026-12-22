@@ -123,14 +123,19 @@ function instructions(source, edit) {
   if (markers.length > 1) throw conflict
   const [marker] = markers
   edit(marker.indices[1][0])
-  const section = source.slice(marker.index).split(/(?<=\n)/, 9)
+  const section = source.slice(marker.index).split(/(?<=\n)/, 12)
   const intro = '记忆通过 ai-memory-engine MCP Server 管理，使用 store_memory / get_memory_stats 等工具操作。'
+  const guidedPrefix = '- 客户端提供 `ai-memory-engine` 的 '
   let offset = marker.index
   for (const raw of section) {
     const line = raw.trimEnd()
     if (/^#/.test(line) && line !== '## AI 记忆库') break
     if (line === intro) {
       edit(offset + intro.indexOf(oldName))
+      break
+    }
+    if (line.startsWith(guidedPrefix)) {
+      edit(offset + guidedPrefix.indexOf(oldName))
       break
     }
     offset += raw.length

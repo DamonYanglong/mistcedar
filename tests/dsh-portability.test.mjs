@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { execFile } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -140,7 +140,7 @@ async function install(home, archive) {
 }
 
 it("发行包离线安装后可在新用户目录独立启动，重启和仅迁移记忆库后均可召回", async () => {
-  const temp = await mkdtemp(join(tmpdir(), "mistcedar-portability-"));
+  const temp = await mkdtemp(join(await realpath(tmpdir()), "mistcedar-portability-"));
   try {
     const archive = await build(temp);
     const a = join(temp, "用户 A"), b = join(temp, "用户 B");

@@ -10,7 +10,7 @@
 - **非 Git 模式不显示 Git 信息。** 目录不是 Git 仓库时，设置页不再出现同步状态徽标和"连接空仓库"入口；该入口移到 **记忆库设置 → 切换记忆库**。跨设备交给网盘等第三方时，雾杉只负责整理和召回。
 - **识别网盘同步。** 目录位于 OneDrive、iCloud 云盘、Dropbox、Google Drive、坚果云、Nextcloud 等网盘同步范围内时，设置页标出"由某某同步"。只看路径，不读文件、不联网；识别不出就不显示。
 - 同步被跳过（目录未识别、远端与设置不符、记忆文件被忽略）时不再当作 Git 出错处理：不再展开 SSH / 凭据帮助，状态显示"待检查"并给出对应提示。
-- 放宽宿主兼容范围至 `^0.3.0-rc.4`，兼容 DSH Desktop 0.3.0-rc.5；补充 macOS 软链配置迁移兼容与 CLI `--zcode` JSON 输出支持。
+- 放宽宿主兼容范围至 `^0.3.0-rc.4`（兼容 DSH Desktop 0.3.0-rc.5），将网络类 Git 同步命令超时放宽至 30 秒；补充 macOS 软链配置迁移兼容与 CLI `--zcode` JSON 输出支持。
 
 桌面版先到 **插件 → 已安装插件** 查看是否有 `dsh-mistcedar`。已装本地 TGZ 时，新包使用[本地升级流程](https://github.com/DamonYanglong/mistcedar/blob/main/docs/dsh-install.md)。新用户可在 **插件 → 添加插件** 输入 [`dsh-mistcedar@1.0.4`](https://www.npmjs.com/package/dsh-mistcedar/v/1.0.4) 或已校验的本地 TGZ 绝对路径，安装后点 **立即启用**。
 

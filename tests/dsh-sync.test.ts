@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:f
 import { Storage } from "../src/core/storage/index.js";
 import { GitSync } from "../src/core/sync/git-sync.js";
 import { registerAgent } from "../plugins/dsh/agent.js";
+import { gitCommandTimeout } from "../plugins/dsh/sync.js";
 
 let root: string, dir: string, remote: string;
 const summary = "我偏好用表格比较差异";
@@ -307,3 +308,13 @@ it("待推历史里含有其他文件的提交时照常推送整个仓库", asyn
   expect(head(remote)).toBe(head(dir));
   expect(git("-C", remote, "log", "--oneline", before + ".." + head(remote))).toContain("unrelated");
 }, 20000);
+
+it("网络类 Git 子命令使用 30 秒超时，本地子命令保持 8 秒超时", () => {
+  for (const cmd of ["fetch", "push", "ls-remote", "clone"]) {
+    expect(gitCommandTimeout([cmd, "origin"])).toBe(30000);
+    expect(gitCommandTimeout(["-c", "http.lowSpeedTime=10", cmd, "origin"])).toBe(30000);
+  }
+  for (const cmd of ["status", "rev-parse", "commit", "merge", "ls-files"]) {
+    expect(gitCommandTimeout([cmd])).toBe(8000);
+  }
+});

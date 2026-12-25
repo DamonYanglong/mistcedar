@@ -37,6 +37,17 @@ export async function recognized(dir, explicit) {
   return (await stat(join(dir, '.meta/registry.yaml')))?.isFile() || 'empty'
 }
 
+const networkCommands = new Set(['fetch', 'push', 'ls-remote', 'clone'])
+export function gitCommandTimeout(args) {
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i]
+    if (token === '-c' || token === '-C') { i++; continue }
+    if (typeof token === 'string' && token.startsWith('-')) continue
+    return networkCommands.has(token) ? 30000 : 8000
+  }
+  return 8000
+}
+
 export function commands(dir, signal, protocol) {
   const env = {
     ...process.env, GIT_CEILING_DIRECTORIES: dirname(dir), GIT_TERMINAL_PROMPT: '0',
@@ -53,12 +64,12 @@ export function commands(dir, signal, protocol) {
       ? protocol : ''
   }
   if (protocol === 'ssh' && !env.GIT_SSH && !env.GIT_SSH_COMMAND) {
-    env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=7'
+    env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15'
   }
   return async (...args) => {
     const { stdout } = await exec('git', ['-C', dir, '-c', 'core.hooksPath=' + join(dir, '.git', 'HEAD'),
       '-c', 'commit.gpgSign=false', '-c', 'submodule.recurse=false', ...args], {
-      env, signal, windowsHide: true, timeout: 8000, maxBuffer: 8 * 1024 * 1024
+      env, signal, windowsHide: true, timeout: gitCommandTimeout(args), maxBuffer: 8 * 1024 * 1024
     })
     return stdout.trimEnd()
   }

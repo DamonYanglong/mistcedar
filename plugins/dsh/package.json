@@ -1,6 +1,6 @@
 {
   "name": "dsh-mistcedar",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publishConfig": { "access": "public" },
   "description": "雾杉 · MistCedar，在对话中整理和召回偏好。用本地 Markdown 与 MCP 共用记忆，可在设置中查看原文、切换目录并通过 Git 跨设备同步。",
   "license": "MIT",
@@ -21,8 +21,8 @@
     "./package.json": "./package.json"
   },
   "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "LICENSE", "NOTICE.txt", "README.md"],
-  "engines": { "dsh": "0.3.0-rc.4" },
-  "peerDependencies": { "@deepseek-ai/dsh-llm": "0.3.0-rc.4" },
+  "engines": { "dsh": "^0.3.0-rc.4" },
+  "peerDependencies": { "@deepseek-ai/dsh-llm": "^0.3.0-rc.4" },
   "peerDependenciesMeta": { "@deepseek-ai/dsh-llm": { "optional": true } },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

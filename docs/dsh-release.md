@@ -2,11 +2,11 @@
 
 雾杉的 GitHub 仓库是 [DamonYanglong/mistcedar](https://github.com/DamonYanglong/mistcedar)。插件源码位于 [plugins/dsh](../plugins/dsh)，DSH 安装包名为 `dsh-mistcedar`。为兼容已有配置补丁，Cordis 条目的 `id` 仍为 `ai-memory-engine`。MCP 服务独立运行，根包、主命令与服务名均为 `mistcedar`。
 
-DSH 插件通过 npm 和 GitHub Release 分发同一份预编译包，再向社区目录投稿。MCP 主包独立发版。以下只发布插件 1.0.3。
+DSH 插件通过 npm 和 GitHub Release 分发同一份预编译包，再向社区目录投稿。MCP 主包独立发版。以下只发布插件 1.0.4。
 
 ## 1. 在本地验证发行包
 
-在干净的源码副本里使用 Node.js 22 或 24，确保命令行有 `tar`。确认插件版本、`engines.dsh` 和宿主依赖版本与测试结果相符。当前适配 DSH Desktop 0.3.0-rc.4。先在 [CHANGELOG.md](../CHANGELOG.md) 顶部写好对应版本的更新说明、兼容性与附件名。
+在干净的源码副本里使用 Node.js 22 或 24，确保命令行有 `tar`。确认插件版本、`engines.dsh` 和宿主依赖版本与测试结果相符。当前适配 DSH Desktop ^0.3.0-rc.4（含 0.3.0-rc.5）。先在 [CHANGELOG.md](../CHANGELOG.md) 顶部写好对应版本的更新说明、兼容性与附件名。
 
 ~~~sh
 npm ci
@@ -20,16 +20,16 @@ npm run release:check
 
 | 文件 | 用途 |
 | --- | --- |
-| `dsh-mistcedar-1.0.3.tgz` | 插件安装包 |
-| `dsh-mistcedar-1.0.3.tgz.sha256` | 与安装包一起上传的校验文件 |
+| `dsh-mistcedar-1.0.4.tgz` | 插件安装包 |
+| `dsh-mistcedar-1.0.4.tgz.sha256` | 与安装包一起上传的校验文件 |
 | `Start-MistCedar.html` | 与 TGZ 放在同一目录，离线复制安装路径和核对文件完整性。内含本次包的校验值与安装提示 |
-| `dsh-v1.0.3.md` | 从更新记录生成的 Release 正文 |
+| `dsh-v1.0.4.md` | 从更新记录生成的 Release 正文 |
 | `DamonYanglong__mistcedar--plugins-dsh.yml` | 发布后用于社区目录投稿 |
 
 不要提交整个 `dist` 目录、开发配置、个人截图或记忆库。Windows 可用以下命令复核校验值。
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\dist\dsh-mistcedar-1.0.3.tgz
+Get-FileHash -Algorithm SHA256 -LiteralPath .\dist\dsh-mistcedar-1.0.4.tgz
 ~~~
 
 按 [DSH 组合包文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)在单独的 profile 验证安装。以下 PowerShell 示例只修改新开的终端进程中的变量。测试结束后关掉这个终端。
@@ -38,7 +38,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\dist\dsh-mistcedar-1.0.3.tgz
 $run = Join-Path $env:TEMP ("mistcedar-" + [guid]::NewGuid().ToString("N"))
 $env:DSH_HOME = Join-Path $run "dsh"
 $env:MEMORY_DIR = Join-Path $run "memory"
-$file = (Resolve-Path .\dist\dsh-mistcedar-1.0.3.tgz).Path
+$file = (Resolve-Path .\dist\dsh-mistcedar-1.0.4.tgz).Path
 dsh plugin --profile preview add --ignore-scripts $file
 dsh plugin --profile preview peers check
 dsh --profile preview --dump-config | Select-String 'dsh-mistcedar'
@@ -54,7 +54,7 @@ dsh --profile preview --dump-config | Select-String 'dsh-mistcedar'
 
 ~~~sh
 npm whoami
-npm publish ./dist/dsh-mistcedar-1.0.3.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/ --dry-run
+npm publish ./dist/dsh-mistcedar-1.0.4.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/ --dry-run
 ~~~
 
 核对文件清单和版本，确认不含个人数据，测试本地安装。正式发布时只对本次发版的包移除 `--dry-run`。通过 `npm view <包名>@<版本> dist.integrity` 核对完整性，并在干净环境安装验证。npm 上已发布的名称与版本组合无法覆盖。更新共享核心后，如需让插件用户获得变更，须重新构建并发布新插件版本。
@@ -62,7 +62,7 @@ npm publish ./dist/dsh-mistcedar-1.0.3.tgz --access public --ignore-scripts --re
 确认远端主分支包含插件源码和共享核心。检查工作区无未提交的变化，使用通过测试的提交 SHA 作为目标。下面的命令会在 GitHub 创建未公开的草稿并上传两个附件。已有同名草稿时请在原草稿核对版本和附件，避免重复创建。
 
 ~~~sh
-gh release create dsh-v1.0.3 --repo DamonYanglong/mistcedar --draft --target "$(git rev-parse HEAD)" --title "雾杉 · MistCedar for DSH 1.0.3" --notes-file dist/dsh-v1.0.3.md dist/dsh-mistcedar-1.0.3.tgz dist/dsh-mistcedar-1.0.3.tgz.sha256
+gh release create dsh-v1.0.4 --repo DamonYanglong/mistcedar --draft --target "$(git rev-parse HEAD)" --title "雾杉 · MistCedar for DSH 1.0.4" --notes-file dist/dsh-v1.0.4.md dist/dsh-mistcedar-1.0.4.tgz dist/dsh-mistcedar-1.0.4.tgz.sha256
 ~~~
 
 核对草稿目标提交、正文和附件，重新下载并比对 SHA-256。决定上线时再到 GitHub 公开草稿并验证匿名下载。源码归档缺少编译好的客户端，请指引用户选择手动上传的 `.tgz` 附件。
@@ -83,7 +83,7 @@ icon: https://raw.githubusercontent.com/DamonYanglong/mistcedar/main/plugins/dsh
 description:
   en: MistCedar recalls preferences across chats. Browse local Markdown, share a library with MCP, or sync through a private Git repository.
   zh: 雾杉在对话中记住偏好，跨会话召回。在设置中查看原文、选择本地记忆库或从私有 Git 仓库恢复，可与 MCP 共用。
-tarball: https://github.com/DamonYanglong/mistcedar/releases/download/dsh-v1.0.3/dsh-mistcedar-1.0.3.tgz
+tarball: https://github.com/DamonYanglong/mistcedar/releases/download/dsh-v1.0.4/dsh-mistcedar-1.0.4.tgz
 ~~~
 
 ## 4. 自定义索引

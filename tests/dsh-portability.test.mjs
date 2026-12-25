@@ -9,7 +9,8 @@ import yaml from "js-yaml";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
-const dshVersion = "0.3.0-rc.4";
+const dshEngineRange = "^0.3.0-rc.4";
+const dshHostVersion = "0.3.0-rc.5";
 const name = "dsh-mistcedar";
 const read = file => readFile(file, "utf8");
 
@@ -115,15 +116,15 @@ async function install(home, archive) {
   const modules = join(app, "node_modules");
   const plugin = join(modules, name);
   const manifest = JSON.parse(await read(join(plugin, "package.json")));
-  expect(manifest.engines.dsh).toBe(dshVersion);
-  expect(manifest.peerDependencies["@deepseek-ai/dsh-llm"]).toBe(dshVersion);
+  expect(manifest.engines.dsh).toBe(dshEngineRange);
+  expect(manifest.peerDependencies["@deepseek-ai/dsh-llm"]).toBe(dshEngineRange);
   const patch = yaml.load(await read(join(plugin, manifest.dsh.bundle.patch)));
   expect(patch[0].insert[0]).toMatchObject({ name, id: "ai-memory-engine" });
   expect((await readdir(modules)).filter(path => !path.startsWith("."))).toEqual([name]);
   const peer = join(modules, "@deepseek-ai/dsh-llm");
   await mkdir(peer, { recursive: true });
   await writeFile(join(peer, "package.json"), JSON.stringify({
-    name: "@deepseek-ai/dsh-llm", version: dshVersion, type: "module", exports: "./index.js",
+    name: "@deepseek-ai/dsh-llm", version: dshHostVersion, type: "module", exports: "./index.js",
   }));
   await writeFile(join(peer, "index.js"), "export const createUserMessage = message => message;");
   const script = join(app, "probe.mjs");

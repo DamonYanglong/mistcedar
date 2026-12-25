@@ -40,15 +40,15 @@ npm install -g mistcedar
 
 ### DeepSeek Harness Desktop
 
-目前适配 **DSH 0.3.0-rc.4**。[dsh-mistcedar](https://www.npmjs.com/package/dsh-mistcedar) 已将记忆核心打包进插件，只用 DSH 时无需安装 MCP 主包或另配模型密钥。
+目前适配 **DSH ^0.3.0-rc.4**（支持 0.3.0-rc.4 与 0.3.0-rc.5）。[dsh-mistcedar](https://www.npmjs.com/package/dsh-mistcedar) 已将记忆核心打包进插件，只用 DSH 时无需安装 MCP 主包或另配模型密钥。
 
-1. 在 DSH 自带的 **插件 → 已安装** 中查找 **雾杉 · MistCedar**。已有 1.0.3 时打开右侧开关即可。旧版本用户请先阅读[升级说明](docs/dsh-install.md#从旧版升级)。社区市场对部分 GitHub 附件仍会显示“安装”，请勿重复安装。
-2. 首次安装时，打开 **插件 → 添加插件**，在包名框输入 `dsh-mistcedar@1.0.3`，优先使用 npm 官方源。也可以粘贴已校验的 `dsh-mistcedar-1.0.3.tgz` 绝对路径。看到“已安装”后，点击 **立即启用**。
+1. 在 DSH 自带的 **插件 → 已安装** 中查找 **雾杉 · MistCedar**。已有 1.0.4 时打开右侧开关即可。旧版本用户请先阅读[升级说明](docs/dsh-install.md#从旧版升级)。社区市场对部分 GitHub 附件仍会显示“安装”，请勿重复安装。
+2. 首次安装时，打开 **插件 → 添加插件**，在包名框输入 `dsh-mistcedar@1.0.4`，优先使用 npm 官方源。也可以粘贴已校验的 `dsh-mistcedar-1.0.4.tgz` 绝对路径。看到“已安装”后，点击 **立即启用**。
 3. 打开 **设置 → 记忆**。新电脑可直接选择 **新建本地记忆库**。如果原来的条目没有显示，先检查[目录选择规则](plugins/dsh/README.md#接入原有记忆库)。新建工作区仍然使用同一份共享库。
 
 遇到“安装中”长时间不结束、重复安装提示或看不到记忆入口时，请看[桌面端安装与故障排查](docs/dsh-install.md)。
 
-DSH Web 用户可运行 `dsh plugin --profile web add dsh-mistcedar@1.0.3`。预编译包和校验文件可在 [Releases](https://github.com/DamonYanglong/mistcedar/releases) 获取。换电脑时，可选择 **从远端恢复**，也可以复制完整记忆目录（含隐藏的 `.meta`）后打开。安装包不携带个人数据。
+DSH Web 用户可运行 `dsh plugin --profile web add dsh-mistcedar@1.0.4`。预编译包和校验文件可在 [Releases](https://github.com/DamonYanglong/mistcedar/releases) 获取。换电脑时，可选择 **从远端恢复**，也可以复制完整记忆目录（含隐藏的 `.meta`）后打开。安装包不携带个人数据。
 
 ### 从源码构建
 

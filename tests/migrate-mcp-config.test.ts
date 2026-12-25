@@ -92,6 +92,16 @@ describe("跨机器配置迁移", () => {
       "", "先查看已注入的 GUIDE.md 导览。", intro.replace(old, id), "## 其他", intro,
     ].join("\r\n");
     check("instructions", config(old), config(name));
+    const guided = (id: string) => [
+      "<!-- " + id + " -->",
+      "## AI 记忆库",
+      "",
+      "- 先用会话已注入的 `GUIDE.md` 导览，缺少时读 `~/ai-memory/ai-memory-engine` 旁的库。",
+      "- 客户端提供 `" + id + "` 的 `search_memory`、`read_memory` 时，可用它们查找和读取条目。",
+      "## 其他",
+      "- 客户端提供 `ai-memory-engine` 的说明示例保留原样。",
+    ].join("\n");
+    check("instructions", guided(old), guided(name));
     check("instructions", "## 示例 <!-- ai-memory-engine -->\n" + intro, "## 示例 <!-- ai-memory-engine -->\n" + intro);
   });
 

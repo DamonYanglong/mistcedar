@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { constants } from 'node:fs'
-import { access, lstat, mkdir, mkdtemp, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
@@ -35,9 +35,14 @@ async function hasCommand() {
 
 function transform(kind, text) {
   if (kind === 'reflect') {
-    // Limit this edit to the shipped command's explicit server reference.
-    return { text: text.replace('使用 `ai-memory-engine` 的 `get_extract_prompt`',
-      '使用 `mistcedar` 的 `get_extract_prompt`') }
+    // Limit this edit to the shipped command's explicit server references.
+    return {
+      text: text
+        .replace('使用 `ai-memory-engine` 的 `get_extract_prompt`',
+          '使用 `mistcedar` 的 `get_extract_prompt`')
+        .replaceAll('**ai-memory-engine** MCP Server', '**mistcedar** MCP Server')
+        .replaceAll('调用 **ai-memory-engine** 的', '调用 **mistcedar** 的')
+    }
   }
   return migrateConfigWithInfo(kind, text)
 }
@@ -48,15 +53,25 @@ async function inspect(kind, file) {
     if (error.code === 'ENOENT' && kind !== 'mcp') return
     throw error
   }
+  let target = file
+  if (info.isSymbolicLink()) {
+    try {
+      target = await realpath(file)
+      info = await lstat(target)
+    } catch (error) {
+      if (error.code === 'ENOENT' && kind !== 'mcp') return
+      throw new Error('软链目标不存在或无法访问，请手动检查 ' + file)
+    }
+  }
   if (!info.isFile() || info.nlink !== 1) throw new Error('跳过链接或特殊文件，请手动检查 ' + file)
-  const raw = await readFile(file)
+  const raw = await readFile(target)
   const before = raw.toString('utf8')
   if (!before.includes('ai-memory-engine') && !before.includes('\\u')) return
-  if (!raw.equals(Buffer.from(before))) throw new Error('配置不是 UTF-8 文件 ' + file)
+  if (!raw.equals(Buffer.from(before))) throw new Error('配置不是 UTF-8 文件 ' + target)
   const { text, requiresNewCommand } = transform(kind, before)
   if (text === before) return
-  if (transform(kind, text).text !== text) throw new Error('复查配置时发现未完成的更改 ' + file)
-  return { file, before, text, requiresNewCommand, mode: info.mode & 0o777 }
+  if (transform(kind, text).text !== text) throw new Error('复查配置时发现未完成的更改 ' + target)
+  return { file: target, before, text, requiresNewCommand, mode: info.mode & 0o777 }
 }
 
 async function replace({ file, mode }, expected, next) {
@@ -82,12 +97,16 @@ async function migrate(args) {
     if (!files.some(([, name]) => name === file)) files.push(['mcp', file])
   }
   const changes = []
+  const seenTargets = new Set()
   for (const [kind, file] of files) {
     let change
     try { change = await inspect(kind, file) } catch (error) {
       throw new Error(file + ' — ' + error.message)
     }
-    if (change) changes.push(change)
+    if (change && !seenTargets.has(change.file)) {
+      seenTargets.add(change.file)
+      changes.push(change)
+    }
   }
   if (!changes.length) return console.log('未发现需要更新的配置。')
   changes.forEach(c => console.log('待更新 ' + c.file))

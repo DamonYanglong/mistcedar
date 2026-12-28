@@ -9,8 +9,8 @@ import yaml from "js-yaml";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
-const dshEngineRange = "^0.3.0-rc.4";
-const dshHostVersion = "0.3.0-rc.5";
+const dshEngineRange = ">=0.3.0-rc.4";
+const dshHostVersion = "0.4.0-rc.1";
 const name = "dsh-mistcedar";
 const read = file => readFile(file, "utf8");
 

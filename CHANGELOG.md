@@ -2,6 +2,16 @@
 
 这里记录 DSH 原生插件的版本。MCP 服务使用单独的版本号，根包、主命令和服务名统一为 `mistcedar`。
 
+## 1.0.5
+
+雾杉 · MistCedar，适配 **DSH Desktop >=0.3.0-rc.4**（含 0.3.x、0.4.x 及后续版本）。安装包为 `dsh-mistcedar-1.0.5.tgz`。
+
+- **兼容 DSH 0.4.0 及后续版本。** 1.0.4 的宿主范围 `^0.3.0-rc.4` 上界停在 0.4.0 之前，升级到 DSH 0.4.0-rc.1 后插件会被标记 `incompatible-version` 并拒载。现改为只保留下界 `>=0.3.0-rc.4`，DSH 后续版本不再因版本范围拒载。已对照 0.4.0-rc.1 的升级指南与源码核实，插件用到的宿主接口（`createUserMessage`、`agent/pre-step`、`agent/turn-stopping`、工具注册、设置页插槽）均未变化，本次不含功能改动。
+
+桌面版先到 **插件 → 已安装插件** 查看是否有 `dsh-mistcedar`。已装本地 TGZ 时，新包使用[本地升级流程](https://github.com/DamonYanglong/mistcedar/blob/main/docs/dsh-install.md)。新用户可在 **插件 → 添加插件** 输入 [`dsh-mistcedar@1.0.5`](https://www.npmjs.com/package/dsh-mistcedar/v/1.0.5) 或已校验的本地 TGZ 绝对路径，安装后点 **立即启用**。
+
+[安装、迁移与同步说明](https://github.com/DamonYanglong/mistcedar/tree/main/plugins/dsh)
+
 ## 1.0.4
 
 雾杉 · MistCedar，适配 **DSH Desktop ^0.3.0-rc.4**（支持 0.3.0-rc.4 与 0.3.0-rc.5）。安装包为 `dsh-mistcedar-1.0.4.tgz`。
